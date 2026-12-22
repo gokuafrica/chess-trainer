@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vienna Gambit Trainer</title>
+<meta name="description" content="Learn the Vienna Gambit by playing it, one reply at a time.">
+<meta name="theme-color" content="#174a35">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="pieces/wN.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home" class="screen"></main>
+<main id="game" class="screen" hidden>
+  <header class="bar">
+    <button id="back" class="icon-btn" aria-label="Back to lessons">&#8592;</button>
+    <div class="bar-text"><b id="g-title"></b><span id="g-sub"></span></div>
+  </header>
+  <div class="progress"><i id="g-prog"></i></div>
+  <div class="table">
+    <div class="board-wrap">
+      <div id="board" class="board" role="application" aria-label="Chess board"></div>
+      <div class="files" aria-hidden="true"><i>a</i><i>b</i><i>c</i><i>d</i><i>e</i><i>f</i><i>g</i><i>h</i></div>
+    </div>
+    <section class="side">
+      <div id="moves" class="moves" aria-label="Moves so far"></div>
+      <div id="coach" class="coach" aria-live="polite"></div>
+      <div id="actions" class="actions"></div>
+    </section>
+  </div>
+</main>
+<noscript>This trainer needs JavaScript turned on.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
