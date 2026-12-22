@@ -92,7 +92,7 @@ async function playLine(id, line, { guided, skip = 0 }) {
     const path = ms.slice(0, i + 1).join(' ');
     if (i < skip) { await wait(i ? 380 : 500); alive(id); play(ms[i]); if (i % 2) they = NOTES[path].say; continue; }
     if (i % 2 === 0) slips += (await ask(id, path, ms[i], they, { guided })).miss;
-    else { buttons([]); await wait(650); alive(id); play(ms[i]); they = NOTES[path].say; await wait(250); }
+    else { buttons([]); await wait(650); alive(id); play(ms[i]); they = NOTES[path].say; }
     alive(id);
   }
   return slips;
