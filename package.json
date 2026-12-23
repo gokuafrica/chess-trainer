@@ -1,1 +1,1 @@
-{ "name": "vienna-gambit-trainer", "private": true, "type": "module", "scripts": { "test": "node tests/check-book.mjs" } }
+{ "name": "vienna-gambit-trainer", "private": true, "type": "module", "scripts": { "test": "node tests/check-book.mjs && node tests/check-puzzles.mjs" } }

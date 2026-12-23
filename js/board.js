@@ -27,9 +27,11 @@ export class Board {
     const b = this.el.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / b.width * 8), y = Math.floor((e.clientY - b.top) / b.height * 8);
     return x < 0 || y < 0 || x > 7 || y > 7 ? null : FILES[x] + (8 - y);
   }
-  place(node, s) { const [x, y] = xy(s); node.style.transform = `translate(${x * 100}%, ${y * 100}%)`; }
+  at2(node, x, y) { node.style.setProperty('--x', x); node.style.setProperty('--y', y); }
+  place(node, s) { const [x, y] = xy(s); this.at2(node, x * 100 + '%', y * 100 + '%'); }
   // Show a position. Pieces that moved slide; everything else stays put.
   set(game) {
+    this.el.querySelectorAll('.fall').forEach(n => n.classList.remove('fall')); this.el.querySelector('.burst')?.remove();
     const want = new Map(); for (const row of game.board()) for (const p of row) if (p) want.set(p.square, p.color + p.type.toUpperCase());
     const spare = [];
     for (const [s, n] of [...this.pieces]) if (want.get(s) !== n.dataset.p) { spare.push([s, n]); this.pieces.delete(s); }
@@ -57,6 +59,13 @@ export class Board {
       return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width=".17" stroke-linecap="round"/><path d="M${tx} ${ty}L${x2 - uy * .25} ${y2 + ux * .25}L${x2 + uy * .25} ${y2 - ux * .25}Z" fill="${color}"/>`;
     }).join('');
   }
+  // Checkmate: the king tips over. Confetti when you did it.
+  mate(s, won) {
+    this.pieces.get(s)?.classList.add('fall'); this.mark('bad', [s]); if (!won) return;
+    const b = document.createElement('div'), c = ['#f5b83d', '#2f9a64', '#cf3f36', '#4a90d9', '#ffffff'], [x, y] = xy(s); b.className = 'burst'; b.style.left = (x + .5) * 12.5 + '%'; b.style.top = (y + .5) * 12.5 + '%';
+    for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28, d = 60 + Math.random() * 110; b.insertAdjacentHTML('beforeend', `<i style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;background:${c[i % 5]}"></i>`); }
+    this.el.append(b);
+  }
   shake(s) { const n = this.pieces.get(s); if (n) { n.classList.remove('shake'); void n.offsetWidth; n.classList.add('shake'); } }
   tryMove(from, to) {
     const m = this.legal(from).find(m => m.to === to); if (!m) return false;
@@ -78,7 +87,7 @@ export class Board {
     if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
     if (!d.on) { d.on = true; d.n.classList.add('drag'); }
     const b = this.el.getBoundingClientRect(), w = b.width / 8;
-    d.n.style.transform = `translate(${e.clientX - b.left - w / 2}px, ${e.clientY - b.top - w * .75}px)`;
+    this.at2(d.n, e.clientX - b.left - w / 2 + 'px', e.clientY - b.top - w * .75 + 'px');
   }
   up(e) {
     const d = this.drag; this.drag = null; if (!d) return;

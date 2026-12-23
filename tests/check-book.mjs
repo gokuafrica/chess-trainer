@@ -1,9 +1,13 @@
 // Structure check: legal moves, every move has text, one White answer per position, text matches the board.
 import { Chess } from '../vendor/chess.js';
-import { NOTES, MISTAKES, LINES } from '../js/book.js';
-const errs = [], seen = new Set(), answer = new Map();
+import * as vienna from '../js/book.js';
+import * as fried from '../js/fried.js';
+const errs = [], ids = new Set();
 const key = g => g.fen().split(' ').slice(0, 4).join(' ');
 const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+for (const [name, { NOTES, MISTAKES, LINES }] of Object.entries({ vienna, fried })) {
+const seen = new Set(), answer = new Map();
+for (const l of LINES) if (ids.has(l.id)) errs.push('duplicate id ' + l.id); else ids.add(l.id);
 for (const l of LINES) {
   const g = new Chess(), ms = l.moves.split(' ');
   if (ms.length % 2 === 0) errs.push(`${l.id}: must end on a White move`);
@@ -32,5 +36,6 @@ for (const k of Object.keys(MISTAKES)) {
   if (answer.get(key(g)) === san) errs.push('mistake note is the right move: ' + k);
   try { if (g.move(san).san !== san) errs.push('mistake spelling ' + k); } catch { errs.push('mistake note is illegal: ' + k); }
 }
-console.log(`${LINES.length} lines, ${seen.size} positions, ${answer.size} White decisions, ${Object.keys(MISTAKES).length} mistake notes`);
+console.log(`${name}: ${LINES.length} lines, ${seen.size} positions, ${answer.size} White decisions, ${Object.keys(MISTAKES).length} mistake notes`);
+}
 console.log(errs.length ? errs.join('\n') : 'OK'); process.exit(errs.length ? 1 : 0);
