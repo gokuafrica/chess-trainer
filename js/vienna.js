@@ -1,4 +1,4 @@
-// The course. Every White move was checked with full-strength Stockfish 19 (details in the README).
+// The Vienna course. Every White move was checked with full-strength Stockfish 19 (details in the README).
 // NOTES is keyed by the moves played so far, so text is written once and shared by every line passing through it.
 // Weights (w) are how often beginners really choose each reply, from ~29,000 public Lichess games (Jun-Nov 2026).
 

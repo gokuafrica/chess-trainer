@@ -1,6 +1,6 @@
 # Chess Trainer
 
-Learn to win chess games by playing. **[Open the trainer](https://gokuafrica.github.io/vienna-gambit-trainer/)** (made for phones, works on desktop).
+Learn to win chess games by playing. **[Open the trainer](https://gokuafrica.github.io/chess-trainer/)** (made for phones, works on desktop).
 
 **Attack**
 - **Find the win:** 560 easy puzzles in eight packs (checkmates, forks, free pieces), with the reason a wrong move fails.
@@ -24,7 +24,7 @@ It is a static page with no build step, account or tracking. Progress stays in t
 
 ## Develop
 
-Serve the folder with any static server (`npx serve`, `python -m http.server`). Course text and lines are in `js/book.js` (Vienna) and `js/fried.js` (Attack). After editing, run `npm test`, which checks that moves are legal, every move has an explanation, and each position has one taught answer.
+Serve the folder with any static server (`npx serve`, `python -m http.server`). Course text and lines are in `js/vienna.js` (Vienna) and `js/fried.js` (Attack). After editing, run `npm test`, which checks that moves are legal, every move has an explanation, and each position has one taught answer.
 
 ## Credits
 

@@ -1,4 +1,4 @@
-// The attack course: the Fried Liver and friends. Same shape as book.js. White moves checked with Stockfish 19.
+// The attack course: the Fried Liver and friends. Same shape as vienna.js. White moves checked with Stockfish 19.
 // Weights come from ~47,000 public Lichess games under 1500 (Aug-Nov 2026).
 export const NOTES = {};
 export const MISTAKES = {};

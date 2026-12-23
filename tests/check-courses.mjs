@@ -1,6 +1,6 @@
 // Structure check: legal moves, every move has text, one White answer per position, text matches the board.
 import { Chess } from '../vendor/chess.js';
-import * as vienna from '../js/book.js';
+import * as vienna from '../js/vienna.js';
 import * as fried from '../js/fried.js';
 const errs = [], ids = new Set();
 const key = g => g.fen().split(' ').slice(0, 4).join(' ');

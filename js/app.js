@@ -3,7 +3,7 @@ import { Board, NAME } from './board.js';
 import { engine, reply, judge, uci, words } from './engine.js';
 import { whyMate, whyNotMate, kingOf } from './explain.js';
 import { PUZZLES } from './puzzles.js';
-import * as vienna from './book.js';
+import * as vienna from './vienna.js';
 import * as fried from './fried.js';
 
 // Two courses share everything below. C is the one being played.
@@ -16,6 +16,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 /* ---------- Saved progress ---------- */
+// The key keeps its original name: changing it would wipe everyone's saved progress.
 const KEY = 'vienna-trainer-1', STEPS = [0, 1, 2, 4, 8, 16, 35];
 let S = { done: {}, box: {}, level: 'easy', pool: 'learned', recent: [], games: 0, tab: 'attack', packs: {}, best: 0, seen: [] };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* private mode */ }
@@ -304,7 +305,7 @@ function home() {
   <div class="rule">${A ? '<b>Before every move, ask</b>Can I give checkmate? Can I take something for free? Can Black?' : '<b>The one rule to remember</b>Black\'s knight on f6? Push your f-pawn. Anything else? Bishop to c4 first.'}</div>
   ${A ? `<h2 class="unit">Find the win<small>8 puzzles a round</small></h2>${PACKS.map(prow).join('')}` : ''}
   ${C.UNITS.map(u => `<h2 class="unit">${esc(u.title)}<small>${u.lessons.filter(l => S.done[l.id]).length}/${u.lessons.length}</small></h2>${u.lessons.map(row).join('')}`).join('')}
-  <div class="facts"><h2>Does it really work?</h2>${A ? `<p>In 221 Lichess games between players rated under 1500 where White made the Fried Liver sacrifice, White won 70%.</p><p>You won't get it every game. Black has to play along, so expect the full sacrifice about once in 25 games as White. The puzzles help in every game, with either color.</p><p>Puzzles come from the free Lichess collection. You always play White.</p>` : `<p>In 292 Lichess games between players rated under 1200, White won 60% after playing the gambit, and 65% when Black took the pawn. Those are small samples, so read them as "good odds", not a promise.</p><p>It isn't a forced win. With perfect play White is only slightly better, and you still have to avoid giving pieces away.</p><p>Black has to play e5 first, which happens in a bit more than half of beginner games. The last lesson covers the rest.</p>`}<p>Your progress is saved in this browser only.</p><p>Free software, GPL-3.0: <a href="https://github.com/gokuafrica/vienna-gambit-trainer">source code and credits</a>.</p><button id="reset">Erase my progress</button></div>`;
+  <div class="facts"><h2>Does it really work?</h2>${A ? `<p>In 221 Lichess games between players rated under 1500 where White made the Fried Liver sacrifice, White won 70%.</p><p>You won't get it every game. Black has to play along, so expect the full sacrifice about once in 25 games as White. The puzzles help in every game, with either color.</p><p>Puzzles come from the free Lichess collection. You always play White.</p>` : `<p>In 292 Lichess games between players rated under 1200, White won 60% after playing the gambit, and 65% when Black took the pawn. Those are small samples, so read them as "good odds", not a promise.</p><p>It isn't a forced win. With perfect play White is only slightly better, and you still have to avoid giving pieces away.</p><p>Black has to play e5 first, which happens in a bit more than half of beginner games. The last lesson covers the rest.</p>`}<p>Your progress is saved in this browser only.</p><p>Free software, GPL-3.0: <a href="https://github.com/gokuafrica/chess-trainer">source code and credits</a>.</p><button id="reset">Erase my progress</button></div>`;
   for (const [t, v] of [['tab-a', 'attack'], ['tab-v', 'vienna']]) $(t).onclick = () => { S.tab = v; save(); home(); };
   $('go').onclick = () => start(A ? streak : d ? review : nx ? () => lesson(nx) : setup); $('t-play').onclick = () => start(setup);
   $('t-rev').onclick = () => { if (d) start(review); else $('t-rev').querySelector('span').textContent = n ? 'All caught up. Come back tomorrow.' : 'Finish an opening lesson first. Its lines come back here.'; };
