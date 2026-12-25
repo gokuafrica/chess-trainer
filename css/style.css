@@ -36,7 +36,7 @@ a { color:var(--go); }
 .facts button { justify-self:start; background:none; border:0; padding:8px 0; text-decoration:underline; color:var(--soft); }
 
 /* Tabs and streak */
-.tabs { display:grid; grid-template-columns:1fr 1fr; background:#0003; border-radius:12px; padding:4px; }
+.tabs { display:grid; grid-template-columns:repeat(3,1fr); background:#0003; border-radius:12px; padding:4px; }
 .tabs button { background:none; border:0; border-radius:9px; color:#fff; font-weight:700; min-height:44px; } .tabs button[aria-selected=true] { background:#fff; color:#174a35; }
 .hearts { letter-spacing:3px; color:#e2574c; font-size:20px; } .big { font-size:44px; font-weight:800; line-height:1.1; }
 

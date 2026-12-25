@@ -1,14 +1,16 @@
 import { Chess } from '../vendor/chess.js';
 import { Board, NAME } from './board.js';
-import { engine, reply, judge, uci, words } from './engine.js';
+import { engine, reply, judge, uci, words, view } from './engine.js';
 import { whyMate, whyNotMate, kingOf } from './explain.js';
 import { PUZZLES } from './puzzles.js';
 import * as vienna from './vienna.js';
 import * as fried from './fried.js';
+import * as black from './black.js';
 
-// Two courses share everything below. C is the one being played.
-const COURSES = { attack: { ...fried, name: 'Fried Liver' }, vienna: { ...vienna, name: 'Vienna' } };
+// The courses share everything below. C is the one being played, me() the player's color.
+const COURSES = { attack: { ...fried, name: 'Fried Liver' }, vienna: { ...vienna, name: 'Vienna' }, black: { ...black, name: 'Black' } };
 let C = COURSES.attack;
+const me = () => C.SIDE || 'w', opp = () => me() === 'w' ? 'Black' : 'White', turn = () => me() === 'w' ? 0 : 1;
 
 const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), DAY = 864e5;
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -24,7 +26,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const grade = (id, clean) => { const b = clean ? Math.min((S.box[id]?.b || 0) + 1, 6) : 1; S.box[id] = { b, due: Date.now() + STEPS[b] * DAY - DAY / 4 }; save(); };
 const due = () => C.LINES.filter(l => S.box[l.id] && S.box[l.id].due <= Date.now());
 
-/* ---------- The opening tree: which White move is taught, which Black replies exist ---------- */
+/* ---------- The opening tree: which move is taught, which replies exist ---------- */
 const key = g => g.fen().split(' ').slice(0, 4).join(' ');
 function tree(lines) {
   const T = new Map();
@@ -54,9 +56,9 @@ const buttons = list => { $('actions').innerHTML = ''; for (const [text, fn, alt
 const press = list => new Promise(r => buttons(list.map(([t, v, alt]) => [t, () => r(v), alt])));
 const progress = x => { $('g-prog').style.width = Math.round(x * 100) + '%'; };
 const clear = () => { board.arrows([]); board.mark('glow', []); board.mark('good', []); board.mark('bad', []); };
-function open(title, sub) { run++; onUser = onTap = null; board.enabled = false; $('home').hidden = true; $('game').hidden = false; $('g-title').textContent = title; $('g-sub').textContent = sub || ''; progress(0); caption = null; game = new Chess(); draw(); clear(); buttons([]); scrollTo(0, 0); return run; }
+function open(title, sub) { run++; onUser = onTap = null; board.enabled = false; $('home').hidden = true; $('game').hidden = false; $('g-title').textContent = title; $('g-sub').textContent = sub || ''; progress(0); caption = null; board.side(view.me = me()); game = new Chess(); draw(); clear(); buttons([]); scrollTo(0, 0); return run; }
 const user = () => new Promise(r => { board.enabled = true; onUser = m => { board.enabled = false; onUser = null; r(m); }; });
-const play = san => { const m = game.move(san); clear(); draw(); if (game.isCheckmate()) board.mate(kingOf(game, game.turn()), game.turn() === 'b'); return m; };
+const play = san => { const m = game.move(san); clear(); draw(); if (game.isCheckmate()) board.mate(kingOf(game, game.turn()), game.turn() !== me()); return m; };
 const find = san => game.moves({ verbose: true }).find(m => m.san === san);
 const chip = san => `<span class="chip">${san}</span>`;
 class Left extends Error { }
@@ -80,7 +82,7 @@ async function ask(id, path, san, they, { guided, free } = {}) {
     const known = C.MISTAKES[(game.history().join(' ')) + '|' + u.san];
     draw(); board.shake(u.from);
     if (free) {
-      show(`${esc(known || `That's not the ${C.name} move here.`)} You can take it back, or play on without the plan.`);
+      show(`${esc(known || C === COURSES.black ? 'That\'s not the move from your lessons.' : `That's not the ${C.name} move here.`)} You can take it back, or play on without the plan.`);
       board.enabled = false;
       const c = await press([['Take it back', 'back'], ['Play it anyway', 'go', true]]); alive(id);
       if (c === 'go') { play(u.san); return { miss, off: true }; }
@@ -92,14 +94,16 @@ async function ask(id, path, san, they, { guided, free } = {}) {
 }
 
 // Play through one line. guided = arrows and reasons; skip = moves already known, fast-forwarded.
+// A line can also start from a position reached by a slip (pre moves), which are always played out for you.
 async function playLine(id, line, { guided, skip = 0 }) {
+  const pre = line.pre || 0, known = skip > pre; skip = Math.max(skip, pre);
   const ms = line.moves.split(' '); let they = '', slips = 0;
   game = new Chess(); draw(); clear(); buttons([]);
-  if (skip) coach('<p class="they">You know this part. Fast forward…</p>');
+  if (skip) coach(`<p class="they">${pre && !known ? esc(line.preText) : 'You know this part. Fast forward…'}</p>`);
   for (let i = 0; i < ms.length; i++) {
     const path = ms.slice(0, i + 1).join(' ');
-    if (i < skip) { await wait(i ? 380 : 500); alive(id); play(ms[i]); if (i % 2) they = C.NOTES[path].say; continue; }
-    if (i % 2 === 0) slips += (await ask(id, path, ms[i], they, { guided })).miss;
+    if (i < skip) { await wait(i ? 380 : 500); alive(id); play(ms[i]); if (i % 2 !== turn() && C.NOTES[path]) they = C.NOTES[path].say; continue; }
+    if (i % 2 === turn()) slips += (await ask(id, path, ms[i], they, { guided })).miss;
     else { buttons([]); await wait(650); alive(id); play(ms[i]); they = C.NOTES[path].say; }
     alive(id);
   }
@@ -116,8 +120,8 @@ async function lesson(L) {
   await press([['Start', 1]]); alive(id);
   const known = C.LINES.filter(l => S.box[l.id] && l.lesson !== L.id).map(l => l.moves);
   for (const line of L.lines) {
-    // Fast-forward only through moves met in an earlier line; always stop on a Black move so the new part starts with White.
-    let skip = Math.max(0, ...known.map(k => common(k, line.moves))); skip = Math.min(skip, line.moves.split(' ').length - 1); if (skip % 2) skip--;
+    // Fast-forward only through moves met in an earlier line; always stop so that the new part starts with the player's move.
+    let skip = Math.max(0, ...known.map(k => common(k, line.moves))); skip = Math.min(skip, line.moves.split(' ').length - 1); if (skip % 2 !== turn()) skip = Math.max(0, skip - 1);
     known.push(line.moves);
     $('g-sub').textContent = `${line.name} · learn it`;
     await playLine(id, line, { guided: true, skip }); alive(id); progress(++step / total);
@@ -125,7 +129,7 @@ async function lesson(L) {
     await recall(id, line, `${line.name} · from memory`); alive(id); progress(++step / total);
   }
   if (many) {
-    coach('<h2>Mixed round</h2><p>Now Black chooses, and you won\'t know which reply is coming. Watch what Black does, then answer.</p>'); game = new Chess(); draw(); clear();
+    coach('<h2>Mixed round</h2><p>Now ' + opp() + ' chooses, and you won\'t know which reply is coming. Watch what ' + opp() + ' does, then answer.</p>'); game = new Chess(); draw(); clear();
     await press([['Ready', 1]]); alive(id);
     for (const line of shuffle(L.lines)) { await recall(id, line, 'Mixed round', true); alive(id); progress(++step / total); }
   }
@@ -180,22 +184,22 @@ async function review() {
   const c = await press([[due().length ? 'Keep going' : 'Play a game', 1], ['Home', 0, true]]); alive(id); c ? start(due().length ? review : setup) : home();
 }
 
-/* ---------- Free game: Black picks a reply, then the computer plays on ---------- */
+/* ---------- Free game: the opponent picks a reply, then the computer plays on ---------- */
 async function setup() {
-  const id = open('Play a game', `${C.name}: Black picks the surprise`);
-  coach(`<h2>Play a full game</h2><label class="pick">Black's replies<select id="pool"><option value="learned">Only ones I've learned</option><option value="all">Anything in the course</option>${C === COURSES.vienna ? '<option value="real">Like real beginners (often no e5)</option>' : ''}</select></label><label class="pick">How strong is Black after the opening?<select id="level"><option value="easy">Easy, makes mistakes</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>`);
+  const id = open('Play a game', C === COURSES.black ? 'You\'re Black. White picks the surprise' : `${C.name}: Black picks the surprise`);
+  coach(`<h2>Play a full game</h2><label class="pick">${opp()}'s moves<select id="pool"><option value="learned">Only ones I've learned</option><option value="all">Anything in the course</option>${C === COURSES.vienna ? '<option value="real">Like real beginners (often no e5)</option>' : ''}</select></label><label class="pick">How strong is ${opp()} after the opening?<select id="level"><option value="easy">Easy, makes mistakes</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>`);
   $('pool').value = S.pool; if (!$('pool').value) $('pool').value = 'all'; $('level').value = S.level;
   await press([['Start', 1]]); alive(id); S.pool = $('pool').value; S.level = $('level').value; save(); start(freeGame);
 }
 async function freeGame() {
   const id = open('Your game', 'Opening'); engine.start();
-  const e5 = l => l.moves.startsWith('e4 e5'), mine = C.LINES.filter(l => S.box[l.id]);
+  const e5 = l => l.moves.startsWith('e4 e5') && !l.pre, mine = C.LINES.filter(l => S.box[l.id] && !l.pre);
   const lines = S.pool === 'learned' && mine.length ? mine : S.pool === 'real' ? C.LINES : C.LINES.filter(e5), T = tree(lines);
   let they = '', book = true, last = null, slips = 0;
   while (book) {
     const node = T.get(key(game));
     if (!node || !node.next.size) { last = node?.ends[0]; break; }
-    if (game.turn() === 'w') {
+    if (game.turn() === me()) {
       const [san, path] = [...node.next][0], r = await ask(id, path, san, they, { free: true }); alive(id); slips += r.miss; if (r.off) book = false;
     } else {
       // Real-life frequency, flattened a little so rare replies show up, and less likely if just seen.
@@ -205,13 +209,13 @@ async function freeGame() {
     }
   }
   save(); if (last && !slips && S.box[last.id] && S.box[last.id].due <= Date.now()) grade(last.id, true);
-  $('g-sub').textContent = 'On your own'; let intro = last ? `<p class="yes">Opening done${slips ? '' : ', no mistakes'}! ${esc(last.end)}</p><p class="they">From here the computer plays Black. I'll warn you about big mistakes.</p>` : '<p class="they">You\'re off the map now. Bring pieces out, castle, and check what Black attacks. I\'ll warn you about big mistakes.</p>';
-  if (!game.isGameOver()) { coach(intro + '<p>Getting the computer ready…</p>'); if (!await engine.start()) intro += '<p class="note">The strong computer player couldn\'t load, so Black will play simple moves and I can\'t warn you about mistakes.</p>'; alive(id); }
+  $('g-sub').textContent = 'On your own'; let intro = last ? `<p class="yes">Opening done${slips ? '' : ', no mistakes'}! ${esc(last.end)}</p><p class="they">From here the computer plays ${opp()}. I'll warn you about big mistakes.</p>` : `<p class="they">You're off the map now. Bring pieces out, castle, and check what ${opp()} attacks. I'll warn you about big mistakes.</p>`;
+  if (!game.isGameOver()) { coach(intro + '<p>Getting the computer ready…</p>'); if (!await engine.start()) intro += `<p class="note">The strong computer player couldn't load, so ${opp()} will play simple moves and I can't warn you about mistakes.</p>`; alive(id); }
   while (!game.isGameOver()) {
-    if (game.turn() === 'b') {
-      if (!intro) coach('<p class="they">Black is thinking…</p>'); buttons([]); const [m] = await Promise.all([reply(game.fen(), S.level), wait(500)]); alive(id); play(m.san);
+    if (game.turn() !== me()) {
+      if (!intro) coach(`<p class="they">${opp()} is thinking…</p>`); buttons([]); const [m] = await Promise.all([reply(game.fen(), S.level), wait(500)]); alive(id); play(m.san);
       if (game.isGameOver()) break;
-      coach(intro + `<p class="they">Black: ${words(m)}. ${chip(m.san)}</p><p class="say">${game.isCheck() ? 'You\'re in check!' : 'Your move.'}</p>`); intro = '';
+      coach(intro + `<p class="they">${opp()}: ${words(m)}. ${chip(m.san)}</p><p class="say">${game.isCheck() ? 'You\'re in check!' : 'Your move.'}</p>`); intro = '';
     } else if (intro) { coach(intro + '<p class="say">Your move.</p>'); intro = ''; }
     const fen = game.fen();
     buttons([['Hint', async () => { const [a] = await engine.analyse(fen, { depth: 12, ms: 900 }); if (id !== run || game.fen() !== fen || !a) return; const m = uci(fen, a.pv[0]); clear(); board.arrows([{ from: m.from, to: m.to }]); $('coach').querySelector('.hint')?.remove(); add(`<p class="yes hint">Try ${words(m)}. ${chip(m.san)}</p>`); }, true], ['Give up', () => { start(home); }, true]]);
@@ -220,8 +224,8 @@ async function freeGame() {
     if (j) { board.arrows(j.arrows); coach(`<p class="note">${esc(j.text)}</p>`); const c = await press([['Take it back', 1], ['Play on', 0, true]]); alive(id); if (c) { game.undo(); clear(); draw(); coach('<p class="say">Try something else.</p>'); } }
   }
   S.games++; save(); progress(1);
-  const won = game.isCheckmate() && game.turn() === 'b';
-  coach(`<h2>${won ? 'Checkmate. You win!' : game.isCheckmate() ? 'Checkmate. Black wins this one.' : 'A draw.'}</h2><p>${won ? 'Well played. Black will try something else next time.' : game.isCheckmate() ? 'Look at the last few moves on the board. Which piece did you forget about?' : game.isStalemate() ? 'Stalemate: the side to move has no legal move but isn\'t in check. When you\'re winning, always leave the king a square, or give check.' : 'Neither side can win from here.'}</p>`);
+  const won = game.isCheckmate() && game.turn() !== me();
+  coach(`<h2>${won ? 'Checkmate. You win!' : game.isCheckmate() ? `Checkmate. ${opp()} wins this one.` : 'A draw.'}</h2><p>${won ? `Well played. ${opp()} will try something else next time.` : game.isCheckmate() ? 'Look at the last few moves on the board. Which piece did you forget about?' : game.isStalemate() ? 'Stalemate: the side to move has no legal move but isn\'t in check. When you\'re winning, always leave the king a square, or give check.' : 'Neither side can win from here.'}</p>`);
   const c = await press([['Play again', 1], ['Home', 0, true]]); alive(id); start(c ? freeGame : home);
 }
 
@@ -295,18 +299,18 @@ async function streak() {
 
 /* ---------- Home ---------- */
 function home() {
-  run++; $('game').hidden = true; $('home').hidden = false; scrollTo(0, 0); const A = S.tab === 'attack'; C = COURSES[A ? 'attack' : 'vienna'];
+  run++; $('game').hidden = true; $('home').hidden = false; scrollTo(0, 0); C = COURSES[S.tab] || COURSES.attack; const A = C === COURSES.attack, K = C === COURSES.black;
   const d = due().length, nx = C.LESSONS.find(l => !S.done[l.id]), n = C.LESSONS.filter(l => S.done[l.id]).length;
   const row = l => { const done = S.done[l.id], next = l === nx; return `<button class="lesson ${done ? 'done' : next ? 'next' : 'locked'}" data-l="${l.id}"><span class="ic" ${l.icon === 'map' ? '' : `style="background-image:url(pieces/${l.icon}.svg)"`}>${l.icon === 'map' ? 'e4' : ''}</span><span><b>${esc(l.title)}</b>${esc(l.sub)}</span><span class="st">${done ? 'Done' : next ? 'Next' : ''}</span></button>`; };
   const prow = p => { const b = S.packs[p.id]?.best; return `<button class="lesson ${b >= 6 ? 'done' : ''}" data-p="${p.id}"><span class="ic" style="background-image:url(pieces/${p.icon}.svg)"></span><span><b>${esc(p.title)}</b>${esc(p.sub)}</span><span class="st">${b ? `Best ${b}/8` : ''}</span></button>`; };
   const cta = A ? `Puzzle streak${S.best ? `. Beat ${S.best}!` : ''}` : d ? `Review ${d} line${d > 1 ? 's' : ''}` : nx ? `${n ? 'Next' : 'Start'}: ${esc(nx.title)}` : 'Play a game';
-  $('home').innerHTML = `<div class="hero"><h1>Chess Trainer</h1><div class="tabs" role="tablist"><button role="tab" aria-selected="${A}" id="tab-a">Attack</button><button role="tab" aria-selected="${!A}" id="tab-v">Vienna</button></div><p>${A ? 'Checkmates, forks, and an opening that goes for the king.' : `${n} of ${C.LESSONS.length} lessons done.`}</p><button class="btn" id="go">${cta}</button></div>
-  <div class="duo"><button class="tile" id="t-play"><b>Play a game</b><span>${A ? 'Try the Fried Liver, then play to the end' : 'Black surprises you, then you play to the end'}</span></button><button class="tile" id="t-rev" ${d ? 'data-hot' : ''}><b>Review</b><span>${d ? `${d} opening line${d > 1 ? 's' : ''} waiting` : 'Nothing due right now'}</span></button></div>
-  <div class="rule">${A ? '<b>Before every move, ask</b>Can I give checkmate? Can I take something for free? Can Black?' : '<b>The one rule to remember</b>Black\'s knight on f6? Push your f-pawn. Anything else? Bishop to c4 first.'}</div>
+  $('home').innerHTML = `<div class="hero"><h1>Chess Trainer</h1><div class="tabs" role="tablist"><button role="tab" aria-selected="${A}" id="tab-a">Attack</button><button role="tab" aria-selected="${K}" id="tab-b">Black</button><button role="tab" aria-selected="${!A && !K}" id="tab-v">Vienna</button></div><p>${A ? 'Checkmates, forks, and an opening that goes for the king.' : K ? `Stop the early attacks, then set traps. ${n} of ${C.LESSONS.length} lessons done.` : `${n} of ${C.LESSONS.length} lessons done.`}</p><button class="btn" id="go">${cta}</button></div>
+  <div class="duo"><button class="tile" id="t-play"><b>Play a game</b><span>${A ? 'Try the Fried Liver, then play to the end' : K ? 'You\'re Black. White surprises you' : 'Black surprises you, then you play to the end'}</span></button><button class="tile" id="t-rev" ${d ? 'data-hot' : ''}><b>Review</b><span>${d ? `${d} opening line${d > 1 ? 's' : ''} waiting` : 'Nothing due right now'}</span></button></div>
+  <div class="rule">${A ? '<b>Before every move, ask</b>Can I give checkmate? Can I take something for free? Can Black?' : K ? '<b>When you\'re Black, ask first</b>What did White\'s last move attack? Is f7 safe? Then go for f2.' : '<b>The one rule to remember</b>Black\'s knight on f6? Push your f-pawn. Anything else? Bishop to c4 first.'}</div>
   ${A ? `<h2 class="unit">Find the win<small>8 puzzles a round</small></h2>${PACKS.map(prow).join('')}` : ''}
   ${C.UNITS.map(u => `<h2 class="unit">${esc(u.title)}<small>${u.lessons.filter(l => S.done[l.id]).length}/${u.lessons.length}</small></h2>${u.lessons.map(row).join('')}`).join('')}
-  <div class="facts"><h2>Does it really work?</h2>${A ? `<p>In 221 Lichess games between players rated under 1500 where White made the Fried Liver sacrifice, White won 70%.</p><p>You won't get it every game. Black has to play along, so expect the full sacrifice about once in 25 games as White. The puzzles help in every game, with either color.</p><p>Puzzles come from the free Lichess collection. You always play White.</p>` : `<p>In 292 Lichess games between players rated under 1200, White won 60% after playing the gambit, and 65% when Black took the pawn. Those are small samples, so read them as "good odds", not a promise.</p><p>It isn't a forced win. With perfect play White is only slightly better, and you still have to avoid giving pieces away.</p><p>Black has to play e5 first, which happens in a bit more than half of beginner games. The last lesson covers the rest.</p>`}<p>Your progress is saved in this browser only.</p><p>Free software, GPL-3.0: <a href="https://github.com/gokuafrica/chess-trainer">source code and credits</a>.</p><button id="reset">Erase my progress</button></div>`;
-  for (const [t, v] of [['tab-a', 'attack'], ['tab-v', 'vienna']]) $(t).onclick = () => { S.tab = v; save(); home(); };
+  <div class="facts"><h2>Does it really work?</h2>${A ? `<p>In 221 Lichess games between players rated under 1500 where White made the Fried Liver sacrifice, White won 70%.</p><p>You won't get it every game. Black has to play along, so expect the full sacrifice about once in 25 games as White. The puzzles help in every game, with either color.</p><p>Puzzles come from the free Lichess collection. You always play White in them.</p>` : K ? `<p>In 772 Lichess games between players rated under 1500 where White fell into the Stafford's main line, Black won 56%.</p><p>It's a bluff, though. Against perfect play you're about two pawns worse, so expect it to work less as you climb.</p><p>White takes the bait in only about one game in four. That's why the other lessons matter just as much.</p><p>These lessons cover White starting with the king's pawn. If White starts with the queen's pawn, push yours two squares too, bring your pieces out and castle.</p>` : `<p>In 292 Lichess games between players rated under 1200, White won 60% after playing the gambit, and 65% when Black took the pawn. Those are small samples, so read them as "good odds", not a promise.</p><p>It isn't a forced win. With perfect play White is only slightly better, and you still have to avoid giving pieces away.</p><p>Black has to play e5 first, which happens in a bit more than half of beginner games. The last lesson covers the rest.</p>`}<p>Your progress is saved in this browser only.</p><p>Free software, GPL-3.0: <a href="https://github.com/gokuafrica/chess-trainer">source code and credits</a>.</p><button id="reset">Erase my progress</button></div>`;
+  for (const [t, v] of [['tab-a', 'attack'], ['tab-b', 'black'], ['tab-v', 'vienna']]) $(t).onclick = () => { S.tab = v; save(); home(); };
   $('go').onclick = () => start(A ? streak : d ? review : nx ? () => lesson(nx) : setup); $('t-play').onclick = () => start(setup);
   $('t-rev').onclick = () => { if (d) start(review); else $('t-rev').querySelector('span').textContent = n ? 'All caught up. Come back tomorrow.' : 'Finish an opening lesson first. Its lines come back here.'; };
   $('reset').onclick = () => { if (confirm('Erase all progress on this device?')) { S = { done: {}, box: {}, level: 'easy', pool: 'learned', recent: [], games: 0, tab: S.tab, packs: {}, best: 0, seen: [] }; save(); home(); } };

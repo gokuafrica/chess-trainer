@@ -2,21 +2,23 @@
 import { Chess } from '../vendor/chess.js';
 import * as vienna from '../js/vienna.js';
 import * as fried from '../js/fried.js';
+import * as black from '../js/black.js';
 const errs = [], ids = new Set();
 const key = g => g.fen().split(' ').slice(0, 4).join(' ');
 const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-for (const [name, { NOTES, MISTAKES, LINES }] of Object.entries({ vienna, fried })) {
-const seen = new Set(), answer = new Map();
+for (const [name, { NOTES, MISTAKES, LINES, SIDE }] of Object.entries({ vienna, fried, black })) {
+const seen = new Set(), answer = new Map(), mine = SIDE === 'b' ? 1 : 0, me = mine ? 'Black' : 'White';
 for (const l of LINES) if (ids.has(l.id)) errs.push('duplicate id ' + l.id); else ids.add(l.id);
 for (const l of LINES) {
   const g = new Chess(), ms = l.moves.split(' ');
-  if (ms.length % 2 === 0) errs.push(`${l.id}: must end on a White move`);
+  if (ms.length % 2 === mine) errs.push(`${l.id}: must end on a ${me} move`);
   ms.forEach((san, i) => {
     const path = ms.slice(0, i + 1).join(' '), k = key(g), n = NOTES[path]; seen.add(path);
     let m; try { m = g.move(san); } catch { errs.push(`${l.id}: illegal ${san} after ${ms.slice(0, i).join(' ')}`); return; }
     if (m.san !== san) errs.push(`${l.id}: write ${m.san}, not ${san}`);
+    if (i < (l.pre || 0) - 1) return; // played out automatically, without text
     if (!n) return errs.push(`no text: ${path}`);
-    if (i % 2 === 0) {
+    if (i % 2 === mine) {
       if (!n.why) errs.push(`no why: ${path}`);
       if (answer.has(k) && answer.get(k) !== m.san) errs.push(`two answers in one position: ${answer.get(k)} / ${m.san} (${path})`);
       answer.set(k, m.san);
@@ -36,6 +38,6 @@ for (const k of Object.keys(MISTAKES)) {
   if (answer.get(key(g)) === san) errs.push('mistake note is the right move: ' + k);
   try { if (g.move(san).san !== san) errs.push('mistake spelling ' + k); } catch { errs.push('mistake note is illegal: ' + k); }
 }
-console.log(`${name}: ${LINES.length} lines, ${seen.size} positions, ${answer.size} White decisions, ${Object.keys(MISTAKES).length} mistake notes`);
+console.log(`${name}: ${LINES.length} lines, ${seen.size} positions, ${answer.size} ${me} decisions, ${Object.keys(MISTAKES).length} mistake notes`);
 }
 console.log(errs.length ? errs.join('\n') : 'OK'); process.exit(errs.length ? 1 : 0);
